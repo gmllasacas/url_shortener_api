@@ -10,6 +10,7 @@ use App\Http\Resources\UserResource;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Traits\Helper;
 use App\Jobs\EmailUserWelcomeEmail;
+use Illuminate\Support\Facades\Log;
 
 class UserController extends Controller
 {
@@ -36,7 +37,9 @@ class UserController extends Controller
 
             return $this->onSuccess([], 'User registered successfully');
         } catch (\Throwable $e) {
-            return $this->onError(500, $e->getMessage());
+            Log::error('Error registering user', ['error' => $e->getMessage()]);
+
+            return $this->onError(500, 'Failed to register user');
         }
     }
 
@@ -49,11 +52,11 @@ class UserController extends Controller
     public function show(Request $request): JsonResponse
     {
         try {
-            $user = $request->user();
-
             return (new UserResource($request->user()))->response()->setStatusCode(200);
         } catch (\Throwable $e) {
-            return $this->onError(500, $e->getMessage());
+            Log::error('Error retrieving user', ['error' => $e->getMessage()]);
+
+            return $this->onError(500, 'Failed to retrieve user');
         }
     }
 }

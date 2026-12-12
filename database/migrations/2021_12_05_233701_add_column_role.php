@@ -14,7 +14,7 @@ class AddColumnRole extends Migration
     public function up()
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->bigInteger('role_id')->unsigned()->after('id');
+            $table->bigInteger('role_id')->unsigned()->default(2)->after('id');
             $table->foreign('role_id')->references('id')->on('roles')->onDelete('cascade');
         });
     }
@@ -26,7 +26,7 @@ class AddColumnRole extends Migration
      */
     public function down()
     {
-        if (Schema::hasColumn('users', 'role')) {
+        if (Schema::hasColumn('users', 'role_id')) {
             Schema::table('users', function($table) {
                 $table->dropForeign(['role_id']);
                 $table->dropColumn('role_id');

@@ -24,7 +24,7 @@ class StoreShortenerRequest extends FormRequest
     public function rules()
     {
         return [
-            'url' => 'required|url|max:1000',
+            'url' => ['required', 'url', 'max:1000', 'regex:/^https?:\/\//i'],
         ];
     }
 }

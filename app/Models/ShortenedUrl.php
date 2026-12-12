@@ -10,10 +10,13 @@ class ShortenedUrl extends Model
     use HasFactory;
 
     protected $fillable = [
-        'id',
         'route',
         'url',
         'title',
         'hits',
+    ];
+
+    protected $casts = [
+        'hits' => 'integer',
     ];
 }

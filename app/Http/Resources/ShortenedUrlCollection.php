@@ -22,8 +22,8 @@ class ShortenedUrlCollection extends ResourceCollection
                     'url' => $shortenedUrl->url,
                     'title' => $shortenedUrl->title,
                     'hits' => $shortenedUrl->hits,
-                    'created_at' => $shortenedUrl->created_at->format('d/m/Y'),
-                    'updated_at' => $shortenedUrl->updated_at->format('d/m/Y'),
+                    'created_at' => optional($shortenedUrl->created_at)->format('d/m/Y'),
+                    'updated_at' => optional($shortenedUrl->updated_at)->format('d/m/Y'),
                 ];
             }, $this->all())
         ];

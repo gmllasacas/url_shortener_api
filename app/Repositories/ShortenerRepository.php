@@ -2,101 +2,110 @@
 
 namespace App\Repositories;
 
-use App\Models\ShortenedUrl;
-use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Helper;
-use Exception;
+use App\Jobs\CrawlUrlTitle;
+use App\Models\ShortenedUrl;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ShortenerRepository
 {
     use Helper;
 
-    /**
-     * @var ShortenedUrl
-     */
-    protected $model;
+    private const BASE62_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
     /**
-     * ShortenerRepository constructor.
+     * Create a new shortened URL record or return an existing one.
      *
-     * @param ShortenedUrl $shortenedUrl
-     */
-    public function __construct(ShortenedUrl $shortenedUrl)
-    {
-        $this->model = $shortenedUrl;
-    }
-
-    /**
-     * Set a new shortenedUrl model into de model attribute
-     *
-     * @param ShortenedUrl $shortenedUrl
-     */
-    public function setShortener(ShortenedUrl $shortenedUrl)
-    {
-        $this->model = $shortenedUrl;
-    }
-
-    /**
-     * Create a new employee
-     *
-     * @param array $data
-     *
-     * @return arrays
-     *
-     * @throws Exception
+     * @param  array  $data
+     * @return array
      */
     public function create(array $data): array
     {
-        try {
-            $shortenedUrl = ShortenedUrl::where('url', $data['url'])->first();
-            if ($shortenedUrl) {
-                return [
-                    'message' => 'URL already shorted',
-                    'route' => url('/shorted/' . $shortenedUrl->route)
-                ];
+        $existing = ShortenedUrl::where('url', $data['url'])->first();
+        if ($existing) {
+            return [
+                'message' => 'URL already shorted',
+                'route' => url('/shorted/' . $existing->route),
+            ];
+        }
+
+        $shortenedUrl = DB::transaction(function () use ($data) {
+            $record = ShortenedUrl::create([
+                'route' => 'tmp_' . Str::uuid()->toString(),
+                'url' => $data['url'],
+            ]);
+
+            $route = $this->encodeBase62($record->id);
+            while (ShortenedUrl::where('route', $route)->exists()) {
+                $route = $this->uniqidReal(8);
             }
 
-            $this->model->route = $this->uniqidReal();
-            $this->model->url = $data['url'];
-            $this->model->save();
-            $this->model->refresh();
+            $record->route = $route;
+            $record->save();
 
-            return [
-                'message' => 'URL shorten successfully',
-                'route' => url('/shorted/' . $this->model->route)
-            ];
-        } catch (\Throwable $e) {
-            $message = 'Failed to shorten URL, ' .
-                'error: ' . $e->getMessage();
+            return $record;
+        });
 
-            throw new Exception($message);
-        }
+        CrawlUrlTitle::dispatch($shortenedUrl);
+
+        return [
+            'message' => 'URL shorten successfully',
+            'route' => url('/shorted/' . $shortenedUrl->route),
+        ];
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Find a shortened URL by its route code and increment its hit counter.
      *
-     * @param  int  $route
+     * @param  string  $route
+     * @return array
+     *
+     * @throws ModelNotFoundException
      */
-    public function get($route)
+    public function get(string $route): array
     {
-        try {
-            $this->model = ShortenedUrl::where('route', $route)->first();
-            if ($this->model) {
-                $this->model->hits += 1;
-                $this->model->save();
-                $this->model->refresh();
-                return [
-                    'url' => $this->model->url
-                ];
-            } else {
-                throw new Exception('The shorten URL does not exist');
-            }
-        } catch (\Throwable $e) {
-            $message = 'Failed to get the original URL, ' .
-                'error: ' . $e->getMessage();
+        $shortenedUrl = ShortenedUrl::where('route', $route)->firstOrFail();
+        $shortenedUrl->increment('hits');
 
-            throw new Exception($message);
+        return [
+            'url' => $shortenedUrl->url,
+        ];
+    }
+
+    /**
+     * Return the top N most frequently accessed shortened URLs.
+     *
+     * @param  int  $limit
+     * @return Collection
+     */
+    public function listTop(int $limit = 100): Collection
+    {
+        return ShortenedUrl::orderBy('hits', 'desc')->take($limit)->get();
+    }
+
+    /**
+     * Encode a positive integer into a compact Base62 string.
+     *
+     * @param  int  $id
+     * @return string
+     */
+    private function encodeBase62(int $id): string
+    {
+        if ($id <= 0) {
+            return '0';
         }
+
+        $base = strlen(self::BASE62_ALPHABET);
+        $encoded = '';
+
+        while ($id > 0) {
+            $encoded = self::BASE62_ALPHABET[$id % $base] . $encoded;
+            $id = intdiv($id, $base);
+        }
+
+        return $encoded;
     }
 }

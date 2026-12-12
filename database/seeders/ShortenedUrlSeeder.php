@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
-use App\Models\Role;
+use App\Models\ShortenedUrl;
 use Carbon\Carbon;
 
 class ShortenedUrlSeeder extends Seeder
@@ -19,7 +19,7 @@ class ShortenedUrlSeeder extends Seeder
     {
         Schema::disableForeignKeyConstraints();
 
-        Role::truncate();
+        ShortenedUrl::truncate();
 
         DB::table('shortened_urls')->insert([
             ['route' => 'd90b568f', 'url' => 'https://www.bing.com/', 'title' => null, 'hits' => 50, 'created_at' => Carbon::now()->format('Y-m-d H:i:s'), 'updated_at' => Carbon::now()->format('Y-m-d H:i:s')],

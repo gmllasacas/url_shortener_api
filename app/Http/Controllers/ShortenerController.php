@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\View;
-use App\Models\ShortenedUrl;
+use App\Http\Requests\StoreShortenerRequest;
 use App\Http\Resources\ShortenedUrlCollection;
 use App\Http\Traits\Helper;
-use Illuminate\Http\JsonResponse;
-use App\Http\Requests\StoreShortenerRequest;
 use App\Repositories\ShortenerRepository;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ShortenerController extends Controller
 {
@@ -34,7 +34,7 @@ class ShortenerController extends Controller
      * Store a newly created resource in storage.
      *
      * @param  \App\Http\Requests\StoreShortenerRequest  $request
-     * @return  \Illuminate\Http\JsonResponse
+     * @return \Illuminate\Http\JsonResponse
      */
     public function store(StoreShortenerRequest $request): JsonResponse
     {
@@ -47,41 +47,48 @@ class ShortenerController extends Controller
                 $data['message']
             );
         } catch (\Throwable $e) {
-            return $this->onError(500, $e->getMessage());
+            Log::error('Error shortening URL', ['error' => $e->getMessage()]);
+
+            return $this->onError(500, 'Failed to shorten URL');
         }
     }
 
     /**
-     * Get a specified resource.
+     * Redirect to the original URL for a shortened route.
      *
      * @param  string  $route
-     * @return  \Illuminate\Http\RedirectResponse
+     * @return \Illuminate\Http\RedirectResponse
      */
-    public function get($route)
+    public function get(string $route)
     {
         try {
             $data = $this->shortener_repository->get($route);
 
             return redirect($data['url']);
-        } catch (\Throwable $e) {
+        } catch (ModelNotFoundException $e) {
             abort(404);
+        } catch (\Throwable $e) {
+            Log::error('Error redirecting shortened URL', ['route' => $route, 'error' => $e->getMessage()]);
+            abort(500);
         }
     }
 
     /**
-     * List of the resource.
+     * List the top 100 most frequently accessed shortened URLs.
      *
      * @param  \Illuminate\Http\Request  $request
-     * @return  \Illuminate\Http\JsonResponse
+     * @return \Illuminate\Http\JsonResponse
      */
     public function list(Request $request): JsonResponse
     {
         try {
-            $shortenedUrls = ShortenedUrl::orderBy('hits', 'desc')->take(100)->get();
+            $shortenedUrls = $this->shortener_repository->listTop(100);
 
             return (new ShortenedUrlCollection($shortenedUrls))->response()->setStatusCode(200);
         } catch (\Throwable $e) {
-            return $this->onError(500, $e->getMessage());
+            Log::error('Error listing shortened URLs', ['error' => $e->getMessage()]);
+
+            return $this->onError(500, 'Failed to retrieve shortened URLs');
         }
     }
 }
